@@ -2,5 +2,6 @@
 from .collection import Collection
 from .document import Document, DocumentStatus
 from .chunk import Chunk
+from .chunk_embedding import ChunkEmbedding
 
-__all__ = ["Collection", "Document", "DocumentStatus", "Chunk"]
+__all__ = ["Collection", "Document", "DocumentStatus", "Chunk", "ChunkEmbedding"]
