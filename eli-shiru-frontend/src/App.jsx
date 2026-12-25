@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 
 const EXPLANATION_LEVELS = ["ELI1", "ELI5", "ELI10", "ELI15"];
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
 
 function App() {
   const [question, setQuestion] = useState("");
@@ -41,7 +42,7 @@ function App() {
   }, []);
 
   const fetchExplanation = async (questionText, levelValue) => {
-    const res = await fetch("http://127.0.0.1:8000/explain", {
+    const res = await fetch(`${API_BASE_URL}/explain`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
