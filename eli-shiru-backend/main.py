@@ -2,11 +2,12 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-import httpx
 
+from config import CORS_ORIGINS, LLM_PROVIDER, EMBEDDING_PROVIDER
 from database import init_db
-from models import Collection, Document, DocumentStatus, Chunk
+from models import Collection, Document, DocumentStatus, Chunk, ChunkEmbedding
 from routers.collections import router as collections_router
+from services.llm import generate, LLMError
 
 
 class ExplainRequest(BaseModel):
@@ -22,11 +23,9 @@ class ExplainResponse(BaseModel):
 
 app = FastAPI()
 
-origins = ["http://localhost:5173", "http://127.0.0.1:5173"]
-
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,
+    allow_origins=CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -42,7 +41,12 @@ def on_startup():
 
 @app.get("/health")
 def health_check():
-    return {"status": "ok", "service": "eli-shiru-backend"}
+    return {
+        "status": "ok",
+        "service": "eli-shiru-backend",
+        "llm_provider": LLM_PROVIDER,
+        "embedding_provider": EMBEDDING_PROVIDER,
+    }
 
 
 def build_prompt(question: str, level: str) -> str:
@@ -88,45 +92,11 @@ def build_prompt(question: str, level: str) -> str:
     return prompt
 
 
-async def call_ollama(prompt: str) -> str:
-    model_name = "llama3"
-    generated = []
-    try:
-        async with httpx.AsyncClient(timeout=None) as client:
-            async with client.stream(
-                "POST",
-                "http://127.0.0.1:11434/api/generate",
-                json={"model": model_name, "prompt": prompt},
-            ) as resp:
-                if resp.status_code != 200:
-                    text = await resp.aread()
-                    raise HTTPException(
-                        status_code=resp.status_code,
-                        detail=f"Ollama returned {resp.status_code}: {text.decode(errors='ignore')}",
-                    )
-                async for line in resp.aiter_lines():
-                    if not line.strip():
-                        continue
-                    try:
-                        data = httpx.Response(200, content=line).json()
-                    except Exception:
-                        continue
-                    chunk = data.get("response")
-                    if chunk:
-                        generated.append(chunk)
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=503, detail=f"Error talking to Ollama: {e}")
-
-    text = "".join(generated).strip()
-    if not text:
-        raise HTTPException(status_code=500, detail="Ollama returned an empty response.")
-    return text
-
-
 @app.post("/explain", response_model=ExplainResponse)
 async def explain(req: ExplainRequest):
     prompt = build_prompt(req.question, req.level)
-    explanation = await call_ollama(prompt)
+    try:
+        explanation = await generate(prompt)
+    except LLMError as e:
+        raise HTTPException(status_code=e.status_code, detail=str(e))
     return ExplainResponse(level=req.level, question=req.question, explanation=explanation)

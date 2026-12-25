@@ -1,0 +1,31 @@
+# render.yaml -- Render blueprint for the free hosted demo backend.
+# Free web services sleep after 15 idle minutes and lose local files on
+# spin-down, so the hosted demo must seed its own data on startup.
+services:
+  - type: web
+    name: eli-shiru-backend
+    runtime: python
+    plan: free
+    rootDir: eli-shiru-backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: ELI_LLM_PROVIDER
+        value: openai_compat
+      - key: ELI_EMBEDDING_PROVIDER
+        value: openai_compat
+      - key: ELI_LLM_BASE_URL
+        sync: false
+      - key: ELI_LLM_API_KEY
+        sync: false
+      - key: ELI_LLM_MODEL
+        sync: false
+      - key: ELI_EMBEDDING_BASE_URL
+        sync: false
+      - key: ELI_EMBEDDING_API_KEY
+        sync: false
+      - key: ELI_EMBEDDING_MODEL
+        sync: false
+      - key: ELI_CORS_ORIGINS
+        sync: false
